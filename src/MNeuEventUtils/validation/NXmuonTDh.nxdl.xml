@@ -1,0 +1,801 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="nxdlformat.xsl"?>
+<!--
+  NeXus - Neutron and X-ray Common Data Format
+
+  muonTD application definition: muon time differential data
+-->
+<definition name="NXmuonTDh"
+    extends="NXobject"
+    type="group"
+    category="application"
+    xmlns="http://definition.nexusformat.org/nxdl/3.1"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://definition.nexusformat.org/nxdl/3.1 ../nxdl.xsd">
+
+  <symbols>
+    <doc>Symbols used to define array dimensions across this definition.</doc>
+    <symbol name="np"><doc>Number of periods</doc></symbol>
+    <symbol name="ns"><doc>Number of spectra</doc></symbol>
+    <symbol name="ntc"><doc>Number of time channels</doc></symbol>
+    <symbol name="nd"><doc>Number of detectors</doc></symbol>
+    <symbol name="ng"><doc>Number of groups</doc></symbol>
+    <symbol name="nc"><doc>Number of dead time coefficients</doc></symbol>
+    <symbol name="n_comp"><doc>Number of sample components</doc></symbol>
+    <symbol name="rep_len"><doc>Repetition length of frame/pulse pattern</doc></symbol>
+  </symbols>
+
+  <doc>
+    Application definition for muon time differential, histogrammed (muonTDh) data.
+    Muon definitions always use the prefix 'muon', with a subsequent sequence
+    of capitals defining the unique function of the definition.
+  </doc>
+
+  <!-- ================================================================== -->
+  <!-- NXentry                                                              -->
+  <!-- ================================================================== -->
+  <group type="NXentry" minOccurs="1" maxOccurs="unbounded" name="RAW_DATA">
+    <doc>Name of entry. For these files, have multiple 
+	 entries called raw_data_*, where * is an integer starting from 1, with 
+	 each entry being a separate 'split' of the data.</doc>
+
+    <!-- muon-specific fields not in NXentry base class -->
+    <attribute name="IDF_version" type="NX_INT" minOccurs="1">
+      <doc>Version of IDF that NeXus file conforms to.</doc>
+      <enumeration><item value="3"/></enumeration>
+    </attribute>
+
+    <field name="definition" type="NX_CHAR" minOccurs="1">
+      <doc>The template name on which the entry is based. Muon definitions
+      use the prefix 'muon' followed by capitals defining the function.</doc>
+      <enumeration><item value="muonTD"/><item value="muonTDh"/></enumeration>
+      <attribute name="version" type="NX_CHAR"/>
+      <attribute name="URL" type="NX_CHAR"/>
+    </field>
+
+    <field name="definition_local" type="NX_CHAR">
+      <doc>A template on which a local extension to the base definition is based.</doc>
+      <attribute name="version" type="NX_CHAR"/>
+      <attribute name="URL" type="NX_CHAR"/>
+    </field>
+
+    <field name="program_name" type="NX_CHAR">
+      <doc>Name of creating program.</doc>
+      <enumeration>
+        <item value="SECI"/>
+        <item value="MCS"/>
+        <item value="CONVERT_NEXUS"/>
+      </enumeration>
+      <attribute name="version" type="NX_CHAR"/>
+      <attribute name="configuration" type="NX_CHAR">
+        <doc>Configuration of software, e.g. SECI configuration.</doc>
+      </attribute>
+    </field>
+
+    <!-- Standard NXentry fields required by this definition -->
+    <field name="name" type="NX_CHAR" minOccurs="1">
+      <doc>Name of the run / workspace entry.</doc>
+    </field>
+    <field name="title" type="NX_CHAR" minOccurs="1">
+      <doc>Extended title, e.g. string containing sample, temperature and field.</doc>
+    </field>
+    <field name="start_time" type="ISO8601" minOccurs="1"/>
+    <field name="end_time"   type="ISO8601" minOccurs="1"/>
+
+    <field name="run_number" type="NX_INT" minOccurs="1">
+      <doc>Run number of the event dataset.</doc>
+    </field>
+    <field name="sequence_number" type="NX_INT" minOccurs="1">
+      <doc>Sequence number, i.e an identifier for this particular histogrammed file created from histogramming (+filtering) the event file.</doc>
+    </field>
+    <field name="experiment_identifier" type="NX_CHAR" minOccurs="1">
+      <doc>Experiment number; at ISIS, the RB number.</doc>
+    </field>
+
+    <!-- Standard fields -->
+    <field name="beamline"         type="NX_CHAR" minOccurs="1"/>
+    <field name="notes"            type="NX_CHAR"/>
+    <field name="run_cycle"        type="NX_CHAR"><doc>ISIS cycle.</doc></field>
+    <field name="duration"         type="NX_FLOAT" minOccurs="1">
+      <doc>The total duration of the run; i.e. t(last frame)-t(first frame)</doc>
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="second"/></enumeration></attribute>
+    </field>
+    <field name="count_duration"         type="NX_INT">
+        <doc>The length of time taken to measure the number of frames used to construct the historgrams, e.g. good_frames*100ms/4 for ISIS</doc>
+      	<attribute name="units" type="NX_CHAR"><enumeration><item value="second"/></enumeration></attribute>
+    </field>
+    <field name="collection_time"  type="NX_FLOAT">
+      <doc>Acquisition duration excluding beam-off / veto periods.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="second"/></enumeration></attribute>
+    </field>
+    <field name="total_counts"     type="NX_INT"/>
+    <field name="good_frames"      type="NX_INT" minOccurs="1"><doc>Number of frames which survived the filtering process and not vetoed.</doc></field>
+    <field name="discarded_good_frames" type="NX_INT"><doc>Number of frames which did not survive the filtering process, and were not vetoed</doc></field>
+    <field name="raw_frames"       type="NX_INT" minOccurs="1"><doc>Number of frames which survived the filtering process, including those that were vetoed.</doc></field>
+    <field name="discarded_raw_frames" type="NX_INT"><doc>Number of frames which did not survive the filtering process, or were vetoed.</doc></field>
+    <field name="proton_charge"    type="NX_FLOAT" minOccurs="1">
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="microAmp*hour"/></enumeration></attribute>
+    </field>
+    <field name="proton_charge_raw" type="NX_FLOAT" minOccurs="1">
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="microAmp*hour"/></enumeration></attribute>
+    </field>
+
+    <!--new for the histogram files from the event files-->
+    <group name="filters" type="NXmnfilter" minOccurs="0">
+	<doc>Details of the filtering program used to create this histogram file from the event data</doc>
+    </group>
+
+    <!-- Groups -->
+    <group name="user_1" type="NXuser" minOccurs="1">
+      <doc>Details of representative user.</doc>
+      <field name="name" type="NX_CHAR" minOccurs="1"/>
+    </group>
+    <group name="USER" type="NXuser" nameType="any" minOccurs="0" maxOccurs="unbounded">
+      <doc>Additional experiment team members; group names numbered in sequence.</doc>
+      <field name="name" type="NX_CHAR" minOccurs="1"/>
+    </group>
+
+    <group name="runlog"    type="NXrunlog"  minOccurs="0">
+      <doc>Logs of run parameters; facility specific.</doc>
+    </group>
+    <group name="selog"     type="NXselog"   minOccurs="0">
+      <doc>Logs of sample environment parameters; experiment specific.</doc>
+    </group>
+    <group name="periods"   type="NXperiod"  minOccurs="1"/>
+    <group name="sample"    type="NXsample"  minOccurs="1"/>
+    <group name="instrument" type="NXinstrument" minOccurs="1"/>
+
+    <group name="DETECTOR" type="NXdata" nameType="any" minOccurs="1" maxOccurs="unbounded">
+      <doc>Collected data. Group names follow the pattern detector_*.</doc>
+    </group>
+    <group name="CHARACTERIZATION" type="NXcharacterization" nameType="any"
+           minOccurs="0" maxOccurs="unbounded">
+      <doc>Links to calibration data (silver runs, spot size, etc.).
+      Group name should reflect the type of characterization.</doc>
+    </group>
+    <group name="uif" type="NXuif" minOccurs="0">
+      <doc>User-supplied information; contents not constrained by this definition.</doc>
+    </group>
+
+  </group> <!-- end NXentry -->
+
+
+  <!-- ================================================================== -->
+  <!-- NXuser                                                               -->
+  <!-- Only name is required beyond the base class.                        -->
+  <!-- ================================================================== -->
+  <group type="NXuser">
+    <field name="name" type="NX_CHAR" minOccurs="1"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXrunlog / NXselog                                                   -->
+  <!-- Facility-specific containers; no fields constrained here.           -->
+  <!-- ================================================================== -->
+  <group type="NXrunlog">
+    <doc>Action and acquisition logs from the DAE during the run.
+    Entries are facility specific.</doc>
+  </group>
+
+  <group type="NXselog">
+    <doc>Sample environment logs from the experiment control software.
+    Entries are experiment specific. In histogrammed event data, the logs in these
+    files should only relate to the splitted data (so exclude selog data outside of the 
+    time window where the histogrammed data were taken).</doc>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXperiod                                                             -->
+  <!-- ================================================================== -->
+  <group type="NXperiod">
+    <field name="number" type="NX_INT" minOccurs="1">
+      <doc>Number of periods used (np).</doc>
+    </field>
+    <field name="type" type="NX_INT" minOccurs="1">
+      <doc>Function of each period: 1 = DAQ, 2 = DWELL.</doc>
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+      <enumeration><item value="1"/><item value="2"/></enumeration>
+    </field>
+    <field name="frames_requested" type="NX_INT" minOccurs="1">
+      <doc>Frames per period before switching; 0 = unlimited.</doc>
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+      <attribute name="frame_type" type="NX_CHAR" minOccurs="1">
+        <enumeration><item value="good"/><item value="raw"/></enumeration>
+      </attribute>
+    </field>
+    <field name="output" type="NX_INT" minOccurs="1">
+      <doc>Output bit pattern on period card.</doc>
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+    </field>
+    <field name="labels" type="NX_CHAR" minOccurs="1">
+      <doc>Period names separated by the separator attribute character.</doc>
+      <attribute name="separator" type="NX_CHAR"/>
+    </field>
+    <field name="raw_frames"  type="NX_INT" minOccurs="1"><dimensions rank="1"><dim index="1" value="np"/></dimensions></field>
+    <field name="good_frames" type="NX_INT" minOccurs="1"><dimensions rank="1"><dim index="1" value="np"/></dimensions></field>
+    <field name="sequences"   type="NX_INT" minOccurs="1"><dimensions rank="1"><dim index="1" value="np"/></dimensions></field>
+    <field name="total_counts" type="NX_FLOAT" minOccurs="1"><dimensions rank="1"><dim index="1" value="np"/></dimensions></field>
+    <group name="counts" type="NXlog" minOccurs="0">
+      <doc>Counts per period.</doc>
+    </group>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXsample                                                             -->
+  <!-- ================================================================== -->
+  <group type="NXsample">
+    <field name="name" type="NX_CHAR" minOccurs="1"/>
+    <field name="id"   type="NX_CHAR" minOccurs="1"/>
+
+    <!-- Fields with constrained enumerations or muon-specific semantics -->
+    <field name="type" type="NX_CHAR">
+      <enumeration>
+        <item value="sample"/>
+        <item value="calibration sample"/>
+        <item value="normalisation sample"/>
+        <item value="simulated data"/>
+        <item value="none"/>
+        <item value="sample environment"/>
+      </enumeration>
+    </field>
+    <field name="situation" type="NX_CHAR">
+      <enumeration><item value="atmosphere"/><item value="vacuum"/></enumeration>
+    </field>
+    <field name="flypast" type="NX_INT">
+      <doc>Flypast (suspended sample) mounting: 0 = No, 1 = Yes.</doc>
+      <enumeration><item value="0"/><item value="1"/></enumeration>
+    </field>
+    <field name="magnetic_field_state" type="NX_CHAR">
+      <doc>Current field operating mode.</doc>
+      <enumeration><item value="LF"/><item value="TF"/><item value="ZF"/></enumeration>
+    </field>
+
+    <!-- Multi-component scalar fields -->
+    <field name="sample_component" type="NX_CHAR">
+      <dimensions rank="1"><dim index="1" value="n_comp"/></dimensions>
+    </field>
+    <field name="thickness" type="NX_FLOAT" minOccurs="1">
+      <dimensions rank="1"><dim index="1" value="n_comp"/></dimensions>
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="milli.metre"/></enumeration></attribute>
+    </field>
+    <field name="height" type="NX_FLOAT" minOccurs="1"/>
+    <field name="width"  type="NX_FLOAT" minOccurs="1"/>
+    <field name="mass" type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="n_comp"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="milli.gram"/></enumeration></attribute>
+    </field>
+    <field name="density" type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="n_comp"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="milli.gram.centimetre-3"/></enumeration></attribute>
+    </field>
+
+    <!-- Wildcard temperature fields: temperature_*, temperature_*_env, temperature_*_log -->
+    <field name="temperature_VALUE" type="NX_FLOAT" nameType="any"
+           minOccurs="1" maxOccurs="unbounded">
+      <doc>Temperature sensor reading. Field name of the form temperature_*.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="kelvin"/></enumeration></attribute>
+      <attribute name="role" type="NX_CHAR">
+        <enumeration><item value="control"/><item value="sample"/></enumeration>
+      </attribute>
+      <attribute name="value" type="NX_CHAR">
+        <enumeration><item value="nominal"/><item value="derived"/></enumeration>
+      </attribute>
+    </field>
+    <group name="TEMPERATURE_ENV" type="NXenvironment" nameType="any"
+           minOccurs="0" maxOccurs="unbounded">
+      <doc>Hardware details for the temperature sensor. Name of the form temperature_*_env.</doc>
+    </group>
+    <group name="TEMPERATURE_LOG" type="NXlog" nameType="any"
+           minOccurs="0" maxOccurs="unbounded">
+      <doc>Temperature log. Name of the form temperature_*_log.</doc>
+    </group>
+
+    <!-- Wildcard magnetic field fields: magnetic_field_*, magnetic_field_*_env, magnetic_field_*_log -->
+    <field name="magnetic_field_VALUE" type="NX_FLOAT" nameType="any"
+           minOccurs="1" maxOccurs="unbounded">
+      <doc>Magnetic field value; may be a vector. Field name of the form magnetic_field_*.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="gauss"/></enumeration></attribute>
+      <attribute name="role" type="NX_CHAR">
+        <enumeration><item value="active"/><item value="inactive"/></enumeration>
+      </attribute>
+      <attribute name="direction" type="NX_CHAR">
+        <enumeration><item value="x"/><item value="y"/><item value="z"/></enumeration>
+      </attribute>
+    </field>
+    <group name="MAGNETIC_FIELD_ENV" type="NXenvironment" nameType="any"
+           minOccurs="0" maxOccurs="unbounded">
+      <doc>Hardware details for the field device. Name of the form magnetic_field_*_env.</doc>
+    </group>
+    <group name="MAGNETIC_FIELD_LOG" type="NXlog" nameType="any"
+           minOccurs="0" maxOccurs="unbounded">
+      <doc>Log of field values (extension to support vector quantities). Name of the form magnetic_field_*_log.</doc>
+    </group>
+
+  </group> <!-- end NXsample -->
+
+
+  <!-- ================================================================== -->
+  <!-- NXenvironment                                                        -->
+  <!-- Only name is required beyond the base class.                        -->
+  <!-- ================================================================== -->
+  <group type="NXenvironment">
+    <field name="name" type="NX_CHAR" minOccurs="1"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXinstrument                                                         -->
+  <!-- ================================================================== -->
+  <group type="NXinstrument">
+    <field name="name" type="NX_CHAR" minOccurs="1"/>
+    <group name="source"     type="NXsource"   minOccurs="1"/>
+    <group name="beamline"   type="NXbeamline" minOccurs="0"/>
+    <group name="DETECTOR"   type="NXdetector" nameType="any" minOccurs="1" maxOccurs="unbounded">
+      <doc>Detector group(s). Names follow the pattern detector_*.</doc>
+    </group>
+    <group name="dae"        type="NXdae"      minOccurs="0">
+      <doc>Data acquisition electronics.</doc>
+    </group>
+    <group name="APERTURE"   type="NXlink"     nameType="any" minOccurs="0" maxOccurs="unbounded">
+      <doc>Links to apertures in NXbeamline used to collimate the beam.</doc>
+    </group>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXdata                                                               -->
+  <!-- ================================================================== -->
+  <group type="NXdata">
+    <field name="counts" type="NX_INT" minOccurs="1">
+      <doc>Linked to detector counts in NXdetector. Dimensions: [ns], [ns][ntc], or [np][ns][ntc].</doc>
+      <attribute name="signal"    type="NX_INT"  minOccurs="1"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="axes"      type="NX_CHAR" minOccurs="1">
+        <enumeration><item value="[period_index, spectrum_index, raw_time]"/></enumeration>
+      </attribute>
+      <attribute name="long_name" type="NX_CHAR" minOccurs="1">
+        <enumeration><item value="positron counts"/><item value="electron counts"/></enumeration>
+      </attribute>
+    </field>
+    <field name="raw_time" type="NX_FLOAT" minOccurs="1">
+      <doc>Linked to raw_time in NXdetector.</doc>
+      <dimensions rank="1"><dim index="1" value="ntc+1"/></dimensions>
+      <attribute name="units"     type="NX_CHAR" minOccurs="1"><enumeration><item value="micro.second"/></enumeration></attribute>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="time"/></enumeration></attribute>
+    </field>
+    <field name="corrected_time" type="NX_FLOAT">
+      <doc>Linked to corrected_time in NXdetector.</doc>
+      <dimensions rank="1"><dim index="1" value="ntc"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="micro.second"/></enumeration></attribute>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="time"/></enumeration></attribute>
+    </field>
+    <field name="spectrum_index" type="NX_INT" minOccurs="1">
+      <doc>Linked to spectrum_index in NXdetector.</doc>
+      <dimensions rank="1"><dim index="1" value="ns"/></dimensions>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="spectrum number"/></enumeration></attribute>
+    </field>
+    <field name="spectrum_labels" type="NX_CHAR"/>
+    <field name="period_index"    type="NX_INT">
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="period number"/></enumeration></attribute>
+    </field>
+    <field name="period_output" type="NX_INT">
+      <doc>Linked to period_output in NXperiod.</doc>
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+    </field>
+    <field name="period_labels" type="NX_CHAR"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXcharacterization                                                   -->
+  <!-- ================================================================== -->
+  <group type="NXcharacterization">
+    <doc>Link to calibration data (silver runs, spot size measurements, etc.).</doc>
+    <field name="location" type="NX_CHAR" minOccurs="1">
+      <doc>Path to data in file.</doc>
+    </field>
+    <field name="source"    type="NX_CHAR"><doc>Source file; defaults to current file.</doc></field>
+    <field name="mime_type" type="NX_CHAR"><doc>If absent, source is NAPI readable.</doc></field>
+    <field name="definition" type="NX_CHAR">
+      <attribute name="version" type="NX_CHAR"/>
+    </field>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXsensor                                                             -->
+  <!-- Only name is required beyond the base class.                        -->
+  <!-- ================================================================== -->
+  <group type="NXsensor">
+    <field name="name" type="NX_CHAR" minOccurs="1"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXsource                                                             -->
+  <!-- ================================================================== -->
+  <group type="NXsource">
+    <field name="name"  type="NX_CHAR" minOccurs="1"><doc>Facility name.</doc></field>
+    <field name="type"  type="NX_CHAR" minOccurs="1">
+      <enumeration>
+        <item value="pulsed muon source"/>
+        <item value="low energy muon source"/>
+      </enumeration>
+    </field>
+    <field name="probe" type="NX_CHAR" minOccurs="1">
+      <enumeration><item value="positive muons"/><item value="negative muons"/></enumeration>
+    </field>
+
+    <!-- Muon-specific source fields not in the NXsource base class -->
+    <field name="source_frequency" type="NX_FLOAT">
+      <doc>Accelerator frequency; some frames may be missing at target.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="hertz"/></enumeration></attribute>
+    </field>
+    <group name="source_frequency_log" type="NXlog" minOccurs="0"/>
+
+    <field name="source_frame_pattern" type="NX_INT">
+      <doc>Frame pattern: 1 = frame to target, 0 = missing.
+      e.g. ISIS TS2: [1,1,1,1,0] with rep_len=5, period=100ms.</doc>
+      <dimensions rank="1"><dim index="1" value="rep_len"/></dimensions>
+      <attribute name="rep_len"          type="NX_INT"/>
+      <attribute name="period"           type="NX_FLOAT"/>
+      <attribute name="units"            type="NX_CHAR"><enumeration><item value="milli.second"/></enumeration></attribute>
+      <attribute name="pulses_per_frame" type="NX_FLOAT"/>
+    </field>
+
+    <field name="source_energy"   type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="mega.electronvolt"/></enumeration></attribute>
+    </field>
+    <field name="source_current"  type="NX_FLOAT">
+      <doc>Average source current for the run or logged values.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="micro.amp"/></enumeration></attribute>
+    </field>
+    <group name="source_current_log" type="NXlog" minOccurs="0"/>
+
+    <field name="source_pulse_width" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <field name="target_material"    type="NX_CHAR"/>
+    <field name="target_thickness"   type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="milli.metre"/></enumeration></attribute>
+    </field>
+    <field name="pion_momentum"  type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="mega.electronvolt.c^-1"/></enumeration></attribute>
+    </field>
+    <field name="muon_energy"    type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="electronvolt"/></enumeration></attribute>
+    </field>
+    <field name="muon_momentum"  type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="mega.electronvolt.c^-1"/></enumeration></attribute>
+    </field>
+
+    <field name="muon_pulse_pattern" type="NX_FLOAT">
+      <doc>Pulses per frame, e.g. ISIS TS2: [2,2,2,2,0] with rep_len=5, period=100ms.</doc>
+      <dimensions rank="1"><dim index="1" value="rep_len"/></dimensions>
+      <attribute name="rep_len" type="NX_INT"/>
+      <attribute name="period"  type="NX_FLOAT"/>
+      <attribute name="units"   type="NX_CHAR"><enumeration><item value="milli.second"/></enumeration></attribute>
+    </field>
+    <field name="muon_pulse_width" type="NX_FLOAT">
+      <doc>Pulse width per pulse in frame, e.g. 80 ns at ISIS.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+    </field>
+    <field name="muon_pulse_separation" type="NX_FLOAT">
+      <doc>Separation of consecutive pulses in frame, e.g. 300 ns at ISIS.</doc>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+    </field>
+    <field name="notes" type="NX_CHAR"><doc>Source messages or announcements, e.g. MCR messages.</doc></field>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXbeamline                                                           -->
+  <!-- ================================================================== -->
+  <group type="NXbeamline">
+    <field name="beamline" type="NX_CHAR" minOccurs="1"/>
+    <group name="DIAGNOSTICS" type="NXdiagnostics" nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <!-- Beamline components: any number of any of the following types -->
+    <group name="COMPONENT" type="NXdipole_magnet"       nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXquadrupole_magnet"   nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXsolenoid_magnet"     nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXseptum_magnet"       nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXsteering_magnet"     nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXmagnetic_kicker"     nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXelectrostatic_kicker" nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXseparator"           nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXspin_rotator"        nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+    <group name="COMPONENT" type="NXbeamline_collimator" nameType="any" minOccurs="0" maxOccurs="unbounded"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXdiagnostics                                                        -->
+  <!-- ================================================================== -->
+  <group type="NXdiagnostics">
+    <doc>Beamline diagnostic information. Pictures may be stored in NXnote;
+    logged entries should use NXlog.</doc>
+    <field name="type" type="NX_CHAR" minOccurs="1" maxOccurs="unbounded">
+      <doc>Type of diagnostic.</doc>
+    </field>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- Beamline magnet / kicker / separator components                     -->
+  <!-- All share the same required field (description) and optional set.   -->
+  <!-- ================================================================== -->
+
+  <group type="NXdipole_magnet">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXquadrupole_magnet">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXseptum_magnet">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXsolenoid_magnet">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXsteering_magnet">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXseparator">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_Bfield_current"  type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_Bfield_current" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_Bfield_voltage" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <field name="set_Efield_voltage"  type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_Efield_current" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_Efield_voltage" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXspin_rotator">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="set_Bfield_current"  type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_Bfield_current" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_Bfield_voltage" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <field name="set_Efield_voltage"  type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_Efield_current" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <group name="read_Efield_voltage" type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXmagnetic_kicker">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="timing"          type="NX_FLOAT">
+      <attribute name="units"       type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+      <attribute name="description" type="NX_CHAR"/>
+    </field>
+    <field name="set_voltage"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXelectrostatic_kicker">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="timing"          type="NX_FLOAT">
+      <attribute name="units"       type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+      <attribute name="description" type="NX_CHAR"/>
+    </field>
+    <field name="set_voltage"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+  <group type="NXbeamline_collimator">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <group name="shape"    type="NXgeometry" minOccurs="0"/>
+    <field name="material" type="NX_CHAR"/>
+  </group>
+
+  <group type="NXpulse_slicer">
+    <field name="description"     type="NX_CHAR" minOccurs="1"/>
+    <field name="source_distance" type="NX_FLOAT"><attribute name="units" type="NX_CHAR"><enumeration><item value="metres"/></enumeration></attribute></field>
+    <field name="sweep_time"          type="NX_FLOAT">
+      <attribute name="units"       type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+      <attribute name="description" type="NX_CHAR"/>
+    </field>
+    <field name="set_voltage"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_voltage"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+    <field name="set_current"     type="NX_FLOAT"><attribute name="units" type="NX_CHAR"/></field>
+    <group name="read_current"    type="NXlog" minOccurs="0"><attribute name="units" type="NX_CHAR"/></group>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXdae                                                                -->
+  <!-- ================================================================== -->
+  <group type="NXdae">
+    <doc>Data acquisition electronics. type is required; other entries are
+    facility specific.</doc>
+    <field name="type" type="NX_CHAR" minOccurs="1">
+      <doc>DAE hardware description. Form: facility_dae.</doc>
+      <enumeration>
+        <item value="ISIS_MCS"/>
+        <item value="ISIS_DAE2"/>
+        <item value="RIKEN-RAL_MACS-EXP"/>
+      </enumeration>
+    </field>
+    <field name="interface" type="NX_CHAR">
+      <enumeration><item value="CAMAC"/><item value="VME"/></enumeration>
+    </field>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXdetector                                                           -->
+  <!-- ================================================================== -->
+  <group type="NXdetector">
+    <!-- Constrained / required fields -->
+    <field name="counts" type="NX_INT" minOccurs="1">
+      <doc>1, 2 or 3D array: [ns], [ns][ntc], or [np][ns][ntc].</doc>
+      <attribute name="signal"    type="NX_INT"  minOccurs="1"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="axes"      type="NX_CHAR" minOccurs="1">
+        <enumeration><item value="[period_index, spectrum_index, raw_time]"/></enumeration>
+      </attribute>
+      <attribute name="long_name" type="NX_CHAR" minOccurs="1">
+        <enumeration><item value="positron counts"/><item value="electron counts"/></enumeration>
+      </attribute>
+      <attribute name="t0_bin"         type="NX_INT"/>
+      <attribute name="first_good_bin" type="NX_INT" minOccurs="1"/>
+      <attribute name="last_good_bin"  type="NX_INT" minOccurs="1"/>
+    </field>
+    <field name="raw_time" type="NX_FLOAT" minOccurs="1">
+      <doc>Bin boundaries for the time axis.</doc>
+      <dimensions rank="1"><dim index="1" value="ntc+1"/></dimensions>
+      <attribute name="units"     type="NX_CHAR" minOccurs="1"><enumeration><item value="micro.second"/></enumeration></attribute>
+      <attribute name="axis"      type="NX_INT32"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="primary"   type="NX_INT32"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="time"/></enumeration></attribute>
+    </field>
+    <field name="spectrum_index" type="NX_INT" minOccurs="1">
+      <dimensions rank="1"><dim index="1" value="ns"/></dimensions>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="spectrum number"/></enumeration></attribute>
+    </field>
+
+    <!-- Optional fields with muon-specific constraints -->
+    <field name="orientation" type="NX_CHAR">
+      <doc>General detector arrangement (legacy entry for MuSR at ISIS).</doc>
+      <enumeration><item value="Longitudinal"/><item value="Transverse"/><item value="L"/><item value="T"/></enumeration>
+    </field>
+    <field name="corrected_time" type="NX_FLOAT32">
+      <doc>Time axis corrected for histogram_timezero; bin centres.</doc>
+      <attribute name="axis"  type="NX_INT32"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="micro.second"/></enumeration></attribute>
+    </field>
+    <field name="resolution" type="NX_FLOAT" minOccurs="1">
+      <doc>Histogram resolution; required if raw_time is absent.</doc>
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="nano.second"/><item value="pico.second"/></enumeration></attribute>
+    </field>
+    <field name="spectrum_labels" type="NX_CHAR"><attribute name="separator" type="NX_CHAR"/></field>
+    <field name="period_index"    type="NX_INT">
+      <dimensions rank="1"><dim index="1" value="np"/></dimensions>
+      <attribute name="long_name" type="NX_CHAR"><enumeration><item value="period number"/></enumeration></attribute>
+    </field>
+    <field name="period_labels"   type="NX_CHAR"/>
+    <field name="detector_index"  type="NX_INT"><dimensions rank="1"><dim index="1" value="ns"/></dimensions></field>
+    <field name="detector_count"  type="NX_INT"><dimensions rank="1"><dim index="1" value="ns"/></dimensions></field>
+    <field name="detector_list"   type="NX_INT"><dimensions rank="1"><dim index="1" value="nd"/></dimensions></field>
+    <field name="crate"           type="NX_INT"><dimensions rank="1"><dim index="1" value="nd"/></dimensions></field>
+    <field name="slot"            type="NX_INT"><dimensions rank="1"><dim index="1" value="nd"/></dimensions></field>
+    <field name="input"           type="NX_INT"><dimensions rank="1"><dim index="1" value="nd"/></dimensions></field>
+    <field name="type"            type="NX_CHAR"><dimensions rank="1"><dim index="1" value="nd"/></dimensions></field>
+    <field name="voltage"         type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="volt"/></enumeration></attribute>
+    </field>
+    <field name="discriminator" type="NX_CHAR">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <enumeration><item value="LE"/><item value="CF"/></enumeration>
+      <attribute name="name" type="NX_CHAR"/>
+    </field>
+    <field name="threshold" type="NX_FLOAT32">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="milli.volt"/></enumeration></attribute>
+    </field>
+    <field name="output_width" type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="nano.second"/></enumeration></attribute>
+    </field>
+    <field name="solid_angle" type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="steradian"/></enumeration></attribute>
+    </field>
+    <field name="calibrated_angles" type="NX_FLOAT">
+      <dimensions rank="1"><dim index="1" value="nd"/></dimensions>
+      <attribute name="units"            type="NX_CHAR"><enumeration><item value="degree"/></enumeration></attribute>
+      <attribute name="calibration_date" type="ISO8601"/>
+      <attribute name="calibration_run"  type="NX_CHAR"/>
+    </field>
+    <field name="dead_time" type="NX_FLOAT" minOccurs="1">
+      <doc>Detector dead time array [np][nd] or [np][nd][nc].</doc>
+      <attribute name="units"            type="NX_CHAR" minOccurs="1"><enumeration><item value="micro.second"/></enumeration></attribute>
+      <attribute name="calibration_date" type="ISO8601"/>
+      <attribute name="calibration_run"  type="NX_CHAR"/>
+    </field>
+
+    <!-- Required: one or more spectrum groupings -->
+    <field name="groupingNAME" type="NX_INT" nameType="any" minOccurs="1" maxOccurs="unbounded">
+      <doc>Preferred spectrum grouping [np][ns]. Field name of the form grouping*.</doc>
+      <attribute name="primary"       type="NX_INT"  minOccurs="1"><enumeration><item value="1"/></enumeration></attribute>
+      <attribute name="number_groups" type="NX_INT"  minOccurs="1"/>
+      <attribute name="name_groups"   type="NX_CHAR"/>
+    </field>
+    <field name="alphaNAME" type="NX_FLOAT" nameType="any" minOccurs="0" maxOccurs="unbounded">
+      <doc>Alpha values for group pairs [ng/2][3]. Field name of the form alpha*.</doc>
+      <dimensions rank="2"><dim index="1" value="ng/2"/><dim index="2" value="3"/></dimensions>
+      <attribute name="number_alpha" type="NX_INT"/>
+    </field>
+
+    <field name="time_zero"       type="NX_FLOAT" minOccurs="1">
+      <attribute name="units" type="NX_CHAR" minOccurs="1"><enumeration><item value="micro.second"/></enumeration></attribute>
+    </field>
+    <field name="first_good_time" type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="micro.second"/></enumeration></attribute>
+    </field>
+    <field name="last_good_time"  type="NX_FLOAT">
+      <attribute name="units" type="NX_CHAR"><enumeration><item value="micro.second"/></enumeration></attribute>
+    </field>
+
+    <group name="geometry" type="NXgeometry" minOccurs="0"/>
+  </group>
+
+
+  <!-- ================================================================== -->
+  <!-- NXlog                                                                -->
+  <!-- value is required; all other fields follow the base class.          -->
+  <!-- ================================================================== -->
+  <group type="NXlog">
+    <field name="value" type="NX_FLOAT" minOccurs="1">
+      <attribute name="units" type="NX_CHAR" minOccurs="1"/>
+    </field>
+  </group>
+
+  <!-- ================================================================== -->
+  <!-- NXmnfilter                                                             -->
+  <!-- ================================================================== -->
+  <group type="NXmnfilter">
+    <field name="filter_program" type="NX_CHAR">
+      <doc>Name of the filtering program</doc>
+    </field>
+    <field name="filter_program_version" type="NX_CHAR">
+      <doc>Version of the filtering program</doc>
+    </field>
+    <field name="filters" type="NX_CHAR">
+      <doc>Filters used to create this file, in JSON format</doc>
+    </field>
+  </group>
+</definition>

@@ -1,0 +1,21 @@
+[build-system]
+requires = ['numpy', 'setuptools']
+build-backend = 'setuptools.build_meta'
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[project]
+name = 'MNeuEventUtils'
+
+version = "0.0.1"
+
+requires-python = ">=3.10"
+dependencies = ['numpy==2.5.5', 'h5py==3.16.0']
+authors = [{name='Anthony Lim', email='anthony.lim@stfc.ac.uk'}, {name='Alex H. Room', email='alex.room@stfc.ac.uk'}]
+description = 'Extra scripts ISIS event mode data.'
+readme = 'README.md'
