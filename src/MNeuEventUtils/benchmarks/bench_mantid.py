@@ -13,13 +13,19 @@ from typing import Optional, Union
 
 import numpy as np
 
-# Ensure parent directory is on sys.path
-_ROOT = Path(__file__).resolve().parent.parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+# Ensure parent and package directories are on sys.path
+_DIR = Path(__file__).resolve().parent
+_SRC = _DIR.parent.parent
+for _p in (str(_DIR), str(_SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from benchmarks.mantid_nexus import HAS_MANTID, run_mantid_full_workflow
-from benchmarks.nexus_utils import probe_nexus_binning
+try:
+    from .mantid_nexus import HAS_MANTID, run_mantid_full_workflow
+    from .nexus_utils import probe_nexus_binning
+except (ImportError, ValueError):
+    from mantid_nexus import HAS_MANTID, run_mantid_full_workflow
+    from nexus_utils import probe_nexus_binning
 
 
 def run_mantid_benchmark(

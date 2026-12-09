@@ -13,13 +13,19 @@ from typing import Optional, Union
 
 import numpy as np
 
-# Ensure parent directory is on sys.path so benchmarks package can be imported directly
-_ROOT = Path(__file__).resolve().parent.parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+# Ensure parent and package directories are on sys.path
+_DIR = Path(__file__).resolve().parent
+_SRC = _DIR.parent.parent
+for _p in (str(_DIR), str(_SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
-from benchmarks.nexus_utils import probe_nexus_binning
-from benchmarks.scipp_nexus import ScippNexusData, run_scipp_full_workflow
+try:
+    from .nexus_utils import probe_nexus_binning
+    from .scipp_nexus import ScippNexusData, run_scipp_full_workflow
+except (ImportError, ValueError):
+    from nexus_utils import probe_nexus_binning
+    from scipp_nexus import ScippNexusData, run_scipp_full_workflow
 
 
 def run_scipp_benchmark(

@@ -17,61 +17,73 @@ from typing import Optional, Sequence, Union
 
 import numpy as np
 
-# Ensure parent directory is on sys.path so benchmarks and MNeuEventLib can be imported
-_ROOT = Path(__file__).resolve().parent.parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+# Ensure parent and package directories are on sys.path
+_DIR = Path(__file__).resolve().parent
+_SRC = _DIR.parent.parent
+for _p in (str(_DIR), str(_SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 try:
-    from benchmarks.scipp_nexus import run_scipp_full_workflow
+    from .scipp_nexus import run_scipp_full_workflow
     HAS_SCIPP = True
-except ImportError:
-    HAS_SCIPP = False
-    run_scipp_full_workflow = None
+except (ImportError, ValueError):
+    try:
+        from scipp_nexus import run_scipp_full_workflow
+        HAS_SCIPP = True
+    except ImportError:
+        HAS_SCIPP = False
+        run_scipp_full_workflow = None
 
 try:
-    from benchmarks.mantid_nexus import HAS_MANTID, run_mantid_full_workflow
-except ImportError:
-    HAS_MANTID = False
-    run_mantid_full_workflow = None
+    from .mantid_nexus import HAS_MANTID, run_mantid_full_workflow
+except (ImportError, ValueError):
+    try:
+        from mantid_nexus import HAS_MANTID, run_mantid_full_workflow
+    except ImportError:
+        HAS_MANTID = False
+        run_mantid_full_workflow = None
 
-from benchmarks.bench_mneueventlib import (
-    HAS_MNEUEVENTLIB,
-    run_mneueventlib_full_workflow,
-)
-from benchmarks.nexus_utils import (
-    align_histogram_to_detector_1,
-    load_detector_1_counts,
-    probe_nexus_binning,
-)
-
-
-def _compare_to_counts(
-    name: str,
-    hist: np.ndarray,
-    target_counts: np.ndarray,
-    spectrum_index: Optional[np.ndarray],
-    period_index: Optional[np.ndarray],
-    is_period_summed: bool = False,
-) -> tuple[bool, float, float, int]:
-    """Compare an engine's histogram against `detector_1/counts`."""
-    aligned = align_histogram_to_detector_1(
-        hist,
-        target_counts,
-        spectrum_index=spectrum_index,
-        period_index=period_index,
-        is_period_summed=is_period_summed,
+try:
+    from .bench_mneueventlib import (
+        HAS_MNEUEVENTLIB,
+        run_mneueventlib_full_workflow,
     )
-    if aligned is None:
-        return False, float("nan"), float("nan"), 0
+    from .nexus_utils import (
+        align_histogram_to_detector_1,
+        load_detector_1_counts,
+        probe_nexus_binning,
+    )
+except (ImportError, ValueError):
+    from bench_mneueventlib import (
+        HAS_MNEUEVENTLIB,
+        run_mneueventlib_full_workflow,
+    )
+    from nexus_utils import (
+        align_histogram_to_detector_1,
+        load_detector_1_counts,
+        probe_nexus_binning,
+    )
 
-    ref = target_counts.sum(axis=0, keepdims=True) if is_period_summed else target_counts
-    diff = np.abs(aligned.astype(np.float64) - ref.astype(np.float64))
-    max_diff = float(np.max(diff))
-    total_diff = float(np.sum(diff))
-    ev_diff = int(np.sum(aligned) - np.sum(ref))
-    match = max_diff == 0.0 and ev_diff == 0
-    return match, max_diff, total_diff, ev_diff
+try:
+    from ..counts.compare_counts import (
+        CountsComparisonResult,
+        compare_counts,
+        is_last_bin_incomplete,
+    )
+except (ImportError, ValueError):
+    try:
+        from MNeuEventUtils.counts.compare_counts import (
+            CountsComparisonResult,
+            compare_counts,
+            is_last_bin_incomplete,
+        )
+    except (ImportError, ValueError):
+        from compare_counts import (
+            CountsComparisonResult,
+            compare_counts,
+            is_last_bin_incomplete,
+        )
 
 
 def compare_file(
@@ -101,6 +113,12 @@ def compare_file(
     )
     effective_spec = binning.n_spec
     mode_name = label or ("Filtered" if log_filters else "Unfiltered")
+    last_bin_is_inc = is_last_bin_incomplete(binning.tof_edges_ns)
+
+    # Load reference target counts upfront if present
+    target_counts = None
+    if binning.has_counts and not log_filters and min_amp is None:
+        target_counts = load_detector_1_counts(filepath)
 
     s_times, m_times, man_times = [], [], []
     s_hist, m_hist, man_hist = None, None, None
@@ -176,68 +194,77 @@ def compare_file(
     m_mean, m_min, m_throughput = calc_stats(m_times, m_ev)
 
     # Cross-engine verification vs MNeuEventLib
-    max_diff_scipp, total_diff_scipp = float("nan"), float("nan")
-    max_diff_mantid, total_diff_mantid = float("nan"), float("nan")
-    match_scipp, match_mantid = False, False
+    scipp_comp: Optional[CountsComparisonResult] = None
+    mantid_comp: Optional[CountsComparisonResult] = None
+
+    last_bin_is_inc = (
+        is_last_bin_incomplete(binning.tof_edges_ns)
+        if binning.tof_edges_ns is not None
+        else False
+    )
 
     if HAS_MNEUEVENTLIB and m_hist is not None:
         if HAS_SCIPP and s_hist is not None:
-            s_vals = s_hist.values
-            if s_vals.ndim == 2 and m_hist.ndim == 3 and m_hist.shape[0] == 1:
-                s_vals = s_vals[np.newaxis, :, :]
-            if s_vals.shape == m_hist.shape:
-                diff_scipp = np.abs(s_vals.astype(np.float64) - m_hist.astype(np.float64))
-                max_diff_scipp = float(np.max(diff_scipp))
-                total_diff_scipp = float(np.sum(diff_scipp))
-                match_scipp = (max_diff_scipp == 0.0) and (s_ev == m_ev)
+            s_vals = s_hist.values if hasattr(s_hist, "values") else s_hist
+            scipp_comp = compare_counts(
+                actual=s_vals,
+                reference=m_hist,
+                spectrum_index=binning.spectrum_index,
+                period_index=binning.period_index,
+                tof_edges=binning.tof_edges_ns,
+                exclude_last_bin=False,
+                engine_name="Scipp",
+                reference_name="MNeuEventLib",
+            )
 
         if HAS_MANTID and man_hist is not None:
-            m_sum = m_hist.sum(axis=0) if m_hist.ndim == 3 else m_hist
-            if (
-                binning.spectrum_index is not None
-                and len(binning.spectrum_index) == man_hist.shape[0]
-                and int(np.max(binning.spectrum_index)) < m_sum.shape[0]
-            ):
-                m_sum = m_sum[binning.spectrum_index, :]
-            if man_hist.shape == m_sum.shape:
-                diff_mantid = np.abs(man_hist.astype(np.float64) - m_sum.astype(np.float64))
-                max_diff_mantid = float(np.max(diff_mantid))
-                total_diff_mantid = float(np.sum(diff_mantid))
-                match_mantid = (max_diff_mantid == 0.0) and (man_ev == m_ev)
+            mantid_comp = compare_counts(
+                actual=man_hist,
+                reference=m_hist,
+                spectrum_index=binning.spectrum_index,
+                period_index=binning.period_index,
+                is_period_summed=True,
+                tof_edges=binning.tof_edges_ns,
+                exclude_last_bin=False,
+                engine_name="Mantid",
+                reference_name="MNeuEventLib",
+            )
 
     # Verification against detector_1/counts (when unfiltered and present)
-    target_counts = None
-    if binning.has_counts and not log_filters and min_amp is None:
-        target_counts = load_detector_1_counts(filepath)
-
     counts_checks = {}
     if target_counts is not None:
         if HAS_SCIPP and s_hist is not None:
-            counts_checks["Scipp"] = _compare_to_counts(
-                "Scipp",
-                s_hist.values,
-                target_counts,
-                binning.spectrum_index,
-                binning.period_index,
+            counts_checks["Scipp"] = compare_counts(
+                actual=s_hist.values,
+                reference=target_counts,
+                spectrum_index=binning.spectrum_index,
+                period_index=binning.period_index,
                 is_period_summed=False,
+                tof_edges=binning.tof_edges_ns,
+                exclude_last_bin=last_bin_is_inc,
+                engine_name="Scipp",
             )
         if HAS_MANTID and man_hist is not None:
-            counts_checks["Mantid"] = _compare_to_counts(
-                "Mantid",
-                man_hist,
-                target_counts,
-                binning.spectrum_index,
-                binning.period_index,
+            counts_checks["Mantid"] = compare_counts(
+                actual=man_hist,
+                reference=target_counts,
+                spectrum_index=binning.spectrum_index,
+                period_index=binning.period_index,
                 is_period_summed=True,
+                tof_edges=binning.tof_edges_ns,
+                exclude_last_bin=last_bin_is_inc,
+                engine_name="Mantid",
             )
         if HAS_MNEUEVENTLIB and m_hist is not None:
-            counts_checks["MNeuEventLib"] = _compare_to_counts(
-                "MNeuEventLib",
-                m_hist,
-                target_counts,
-                binning.spectrum_index,
-                binning.period_index,
+            counts_checks["MNeuEventLib"] = compare_counts(
+                actual=m_hist,
+                reference=target_counts,
+                spectrum_index=binning.spectrum_index,
+                period_index=binning.period_index,
                 is_period_summed=False,
+                tof_edges=binning.tof_edges_ns,
+                exclude_last_bin=last_bin_is_inc,
+                engine_name="MNeuEventLib",
             )
 
     speedup_scipp = s_mean / m_mean if (s_mean > 0 and m_mean > 0) else 0.0
@@ -306,22 +333,24 @@ def compare_file(
     print("-" * table_width)
 
     if HAS_MNEUEVENTLIB and m_times:
-        if HAS_SCIPP and s_times:
-            scipp_status = (
-                "EXACT (0 difference)"
-                if match_scipp
-                else f"Max Diff: {max_diff_scipp} (Total Diff: {total_diff_scipp})"
-            )
+        if HAS_SCIPP and s_times and scipp_comp is not None:
+            if scipp_comp.match:
+                scipp_status = "EXACT (0 difference)"
+            elif np.isnan(scipp_comp.max_abs_diff):
+                scipp_status = "Shape mismatch"
+            else:
+                scipp_status = f"Max Diff: {int(scipp_comp.max_abs_diff)}, Total Diff: {int(scipp_comp.total_abs_diff):,}, Event Diff: {scipp_comp.net_count_diff:+d}"
             print(f"Scipp vs MNeuEventLib:  {scipp_status}")
             print(
                 f"Speedup vs Scipp:       MNeuEventLib is {speedup_scipp:.2f}x {'faster' if speedup_scipp >= 1.0 else 'slower'}"
             )
-        if HAS_MANTID and man_times:
-            mantid_status = (
-                "EXACT (0 difference)"
-                if match_mantid
-                else f"Max Diff: {max_diff_mantid} (Total Diff: {total_diff_mantid})"
-            )
+        if HAS_MANTID and man_times and mantid_comp is not None:
+            if mantid_comp.match:
+                mantid_status = "EXACT (0 difference)"
+            elif np.isnan(mantid_comp.max_abs_diff):
+                mantid_status = "Shape mismatch"
+            else:
+                mantid_status = f"Max Diff: {int(mantid_comp.max_abs_diff)}, Total Diff: {int(mantid_comp.total_abs_diff):,}, Event Diff: {mantid_comp.net_count_diff:+d}"
             print(f"Mantid vs MNeuEventLib: {mantid_status}")
             print(
                 f"Speedup vs Mantid:      MNeuEventLib is {speedup_mantid:.2f}x {'faster' if speedup_mantid >= 1.0 else 'slower'}"
@@ -329,13 +358,16 @@ def compare_file(
 
     if counts_checks:
         print("-" * table_width)
-        print(f"Reference detector_1/counts (shape={target_counts.shape}, sum={int(np.sum(target_counts)):,}):")
-        for engine, (c_match, c_max, c_tot, c_ev_diff) in counts_checks.items():
-            status = (
-                "EXACT (0 difference)"
-                if c_match
-                else f"Max Diff: {c_max}, Total Diff: {c_tot}, Event Diff: {c_ev_diff:+d}"
-            )
+        last_bin_excluded = any(res.last_bin_excluded for res in counts_checks.values())
+        exclusion_msg = " (incomplete last bin excluded)" if last_bin_excluded else ""
+        print(f"Reference detector_1/counts (shape={target_counts.shape}, sum={int(np.sum(target_counts)):,}){exclusion_msg}:")
+        for engine, res in counts_checks.items():
+            if res.match:
+                status = "EXACT (0 difference)"
+            elif np.isnan(res.max_abs_diff):
+                status = "Shape mismatch"
+            else:
+                status = f"Max Diff: {int(res.max_abs_diff)}, Total Diff: {int(res.total_abs_diff):,}, Event Diff: {res.net_count_diff:+d}"
             print(f"  {engine:<14} vs counts: {status}")
 
     print("=" * table_width + "\n")

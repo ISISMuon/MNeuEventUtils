@@ -16,7 +16,10 @@ import h5py
 import numpy as np
 import scipp as sc
 
-from benchmarks.nexus_utils import normalize_time_unit, probe_n_spec
+try:
+    from .nexus_utils import normalize_time_unit, probe_n_spec
+except (ImportError, ValueError):
+    from nexus_utils import normalize_time_unit, probe_n_spec
 
 
 def _binary_search_rust(array: np.ndarray, start: int, stop: int, target: int) -> int:

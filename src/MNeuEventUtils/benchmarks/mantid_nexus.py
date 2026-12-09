@@ -131,7 +131,13 @@ def run_mantid_full_workflow(
             OutputWorkspace=binned_name,
         )
 
-        hist = ws_binned.extractY()
+        if hasattr(ws_binned, "getNumberOfEntries") or hasattr(ws_binned, "__len__"):
+            try:
+                hist = np.stack([ws_binned[i].extractY() for i in range(len(ws_binned))], axis=0)
+            except (TypeError, AttributeError, IndexError):
+                hist = ws_binned.extractY()
+        else:
+            hist = ws_binned.extractY()
         n_events = int(np.sum(hist))
 
     finally:

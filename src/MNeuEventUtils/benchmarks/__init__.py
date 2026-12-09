@@ -1,15 +1,6 @@
 """
 Benchmarks package for NeXus event histogramming comparing Scipp, Mantid, and MNeuEventLib.
 """
-try:
-    from .scipp_nexus import ScippNexusData, run_scipp_full_workflow
-except ImportError:
-    ScippNexusData, run_scipp_full_workflow = None, None
-
-try:
-    from .mantid_nexus import run_mantid_full_workflow, HAS_MANTID
-except ImportError:
-    run_mantid_full_workflow, HAS_MANTID = None, False
 
 from .nexus_utils import (
     DEFAULT_HIST_MAX_TIME_NS,
@@ -30,4 +21,20 @@ __all__ = [
     "probe_n_spec",
     "probe_nexus_binning",
 ]
+
+
+def __getattr__(name: str):
+    if name in ("ScippNexusData", "run_scipp_full_workflow"):
+        try:
+            from .scipp_nexus import ScippNexusData, run_scipp_full_workflow
+            return ScippNexusData if name == "ScippNexusData" else run_scipp_full_workflow
+        except ImportError:
+            return None
+    elif name in ("run_mantid_full_workflow", "HAS_MANTID"):
+        try:
+            from .mantid_nexus import run_mantid_full_workflow, HAS_MANTID
+            return HAS_MANTID if name == "HAS_MANTID" else run_mantid_full_workflow
+        except ImportError:
+            return False if name == "HAS_MANTID" else None
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 

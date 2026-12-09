@@ -57,6 +57,23 @@ def normalize_time_unit(unit_raw: Union[bytes, str, np.ndarray, None], default: 
     return default
 
 
+def is_last_bin_incomplete(tof_edges: Optional[np.ndarray]) -> bool:
+    """
+    Check if the last TOF bin in `tof_edges` is incomplete (i.e. has a narrower step
+    than preceding uniform bins, such as ZOOM's 195 us final bin).
+    """
+    if tof_edges is None:
+        return False
+    edges = np.asarray(tof_edges, dtype=np.float64)
+    if edges.ndim != 1 or len(edges) < 3:
+        return False
+    diffs = np.diff(edges)
+    return bool(
+        np.allclose(diffs[:-1], diffs[0], rtol=1e-5, atol=1e-3)
+        and not np.isclose(diffs[-1], diffs[0], rtol=1e-5, atol=1e-3)
+    )
+
+
 def unit_scale_to_ns(unit: str) -> float:
     """Return multiplier converting from `unit` to nanoseconds."""
     norm = normalize_time_unit(unit)
@@ -245,15 +262,21 @@ def align_histogram_to_detector_1(
     # Align spectra axis
     if arr.shape[1] != target_specs:
         if spectrum_index is not None and len(spectrum_index) == target_specs:
-            if int(np.max(spectrum_index)) < arr.shape[1]:
+            max_idx = int(np.max(spectrum_index))
+            if max_idx < arr.shape[1]:
                 arr = arr[:, spectrum_index, :]
             else:
-                return None
+                # Handle offset indexing (e.g. Mantid workspace starting at spectrum min_idx)
+                offset = max_idx - arr.shape[1] + 1
+                if offset > 0 and int(np.min(spectrum_index)) >= offset:
+                    arr = arr[:, spectrum_index - offset, :]
+                else:
+                    return None
         else:
             return None
 
     # Align period axis
-    if is_period_summed:
+    if is_period_summed or (target_periods > 1 and arr.shape[0] == 1):
         # Engine summed all periods into 1; compare against period-summed target
         return arr[0:1, :, :]
 

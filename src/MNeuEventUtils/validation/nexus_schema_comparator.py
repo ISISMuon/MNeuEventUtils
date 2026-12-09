@@ -135,7 +135,7 @@ class NeXusSchemaComparator:
             if 'periods/number' in entry and isinstance(entry['periods/number'], h5py.Dataset):
                 try:
                     period_num = entry['periods/number'][()]
-                    symbol_map['np'] = int(pnum) if not hasattr(period_num, 'item') else int(period_num.item())
+                    symbol_map['np'] = int(period_num) if not hasattr(period_num, 'item') else int(period_num.item())
                 except Exception:
                     pass
             if 'np' not in symbol_map and 'periods/period_index' in entry and isinstance(entry['periods/period_index'], h5py.Dataset):

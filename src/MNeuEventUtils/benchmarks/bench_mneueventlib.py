@@ -15,10 +15,12 @@ from typing import Optional, Union
 import h5py
 import numpy as np
 
-# Ensure parent directory is on sys.path so MNeuEventLib and benchmarks can be imported directly
-_ROOT = Path(__file__).resolve().parent.parent
-if str(_ROOT) not in sys.path:
-    sys.path.insert(0, str(_ROOT))
+# Ensure parent and package directories are on sys.path
+_DIR = Path(__file__).resolve().parent
+_SRC = _DIR.parent.parent
+for _p in (str(_DIR), str(_SRC)):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
 
 # Try importing MNeuEventLib
 try:
@@ -32,14 +34,22 @@ except ImportError:
     except ImportError:
         HAS_MNEUEVENTLIB = False
 
-
-from benchmarks.nexus_utils import (
-    DEFAULT_HIST_MAX_TIME_NS,
-    DEFAULT_HIST_MIN_TIME_NS,
-    DEFAULT_HIST_N_BINS,
-    probe_n_spec,
-    probe_nexus_binning,
-)
+try:
+    from .nexus_utils import (
+        DEFAULT_HIST_MAX_TIME_NS,
+        DEFAULT_HIST_MIN_TIME_NS,
+        DEFAULT_HIST_N_BINS,
+        probe_n_spec,
+        probe_nexus_binning,
+    )
+except (ImportError, ValueError):
+    from nexus_utils import (
+        DEFAULT_HIST_MAX_TIME_NS,
+        DEFAULT_HIST_MIN_TIME_NS,
+        DEFAULT_HIST_N_BINS,
+        probe_n_spec,
+        probe_nexus_binning,
+    )
 
 
 def run_mneueventlib_full_workflow(
