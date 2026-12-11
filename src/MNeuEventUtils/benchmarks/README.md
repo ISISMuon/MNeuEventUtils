@@ -62,3 +62,13 @@ python -m MNeuEventUtils.benchmarks.bench_mneueventlib path/to/data.nxs --repeat
 python -m MNeuEventUtils.benchmarks.bench_scipp path/to/data.nxs --repeats 5
 python -m MNeuEventUtils.benchmarks.bench_mantid path/to/data.nxs --repeats 5
 ```
+
+### Testing Mantid
+
+To run mantid its best to create a fresh conda environment using
+
+```bash
+mamba create -n mantid_env -c mantid mantid
+```
+
+This will create a `mantid_env` in conda. You can then install Scipp via `pip`. MNeuEventLib can be installed using either `pip` or from source.
