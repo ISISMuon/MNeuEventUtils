@@ -18,13 +18,28 @@ __all__ = [
     "DEFAULT_HIST_MIN_TIME_NS",
     "DEFAULT_HIST_MAX_TIME_NS",
     "DEFAULT_HIST_N_BINS",
+    "compare_file",
+    "generate_latex_table",
+    "measure_startup_times",
+    "print_startup_summary",
     "probe_n_spec",
     "probe_nexus_binning",
+    "save_latex_table",
 ]
 
 
 def __getattr__(name: str):
-    if name in ("ScippNexusData", "run_scipp_full_workflow"):
+    if name in (
+        "compare_file",
+        "generate_latex_table",
+        "measure_startup_times",
+        "print_startup_summary",
+        "save_latex_table",
+        "main",
+    ):
+        from . import compare_benchmarks as _cb
+        return getattr(_cb, name)
+    elif name in ("ScippNexusData", "run_scipp_full_workflow"):
         try:
             from .scipp_nexus import ScippNexusData, run_scipp_full_workflow
             return ScippNexusData if name == "ScippNexusData" else run_scipp_full_workflow

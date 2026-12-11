@@ -87,9 +87,29 @@ Run full workflow benchmarks comparing MNeuEventLib, Scipp, and Mantid:
 # Run benchmark on a single file
 python -m MNeuEventUtils.benchmarks.compare_benchmarks path/to/run.nxs
 
-# Multiple repeats with custom output directory
-python -m MNeuEventUtils.benchmarks.compare_benchmarks path/to/run.nxs --repeats 5 --out-dir ./results
+# Multiple repeats and export a LaTeX summary table
+python -m MNeuEventUtils.benchmarks.compare_benchmarks path/to/*.nxs --repeats 5 --latex-table benchmark_summary.tex
+
+# Run both unfiltered and filtered modes and export to LaTeX
+python -m MNeuEventUtils.benchmarks.compare_benchmarks path/to/*.nxs --both-modes --latex-table benchmark_summary.tex
 ```
+
+#### CLI Options:
+| Flag | Description |
+| --- | --- |
+| `files` | One or more NeXus files or glob patterns (default: `SIM*1.nxs`). |
+| `--repeats N` | Number of benchmark repetitions (default: `5`). |
+| `--include-startup` | Add package startup / import times to the reported calculation times and throughput. |
+| `--latex-table PATH` | Path to export a LaTeX summary table (.tex) with mean time and throughput. |
+| `--skip-startup` | Skip measuring package startup / import times at the beginning. |
+| `--both-modes` | Run both Unfiltered and Temperature [0, 45] Filtered comparisons. |
+| `--filter-temp` | Include a test pass with Temperature log filter in [0, 45]. |
+| `--chunk-size N` | Chunk size for event processing (default: `1,000,000`). |
+| `--bins N` | Number of TOF histogram bins (default: auto-detected or `2048`). |
+| `--min-time T` | Minimum TOF in ns. |
+| `--max-time T` | Maximum TOF in ns. |
+| `--min-amp A` | Minimum pulse amplitude threshold. |
+| `--workers N` | Worker threads/processes for Scipp chunking. |
 
 ---
 
@@ -105,7 +125,38 @@ python -m MNeuEventUtils.validation.compare_nexus path/to/run.nxs --schema path/
 
 ## Python API Usage
 
-### Compare Counts & Plot Discrepancies
+### Benchmark & Export LaTeX Table
+
+```python
+from MNeuEventUtils.benchmarks import compare_file, generate_latex_table, save_latex_table
+
+# Run benchmarks for files
+results = [
+    compare_file("POLREF00043701.nxs", repeats=5),
+    compare_file("ZOOM00058855.nxs", repeats=5),
+]
+
+# Generate LaTeX table string or save to file
+tex_table = generate_latex_table(results)
+save_latex_table(results, "benchmark_summary.tex")
+```
+
+The resulting table format is:
+```latex
+\begin{table}[htbp]
+\centering
+\caption{Benchmark Comparison Summary}
+\label{tab:benchmark_summary}
+\begin{tabular}{|l|r|r|r|}
+\hline
+\textbf{File Name} & \textbf{MNeuEventLib [ms (Mev/s)]} & \textbf{Mantid [ms (Mev/s)]} & \textbf{Scipp [ms (Mev/s)]} \\
+\hline
+POLREF00043701.nxs & 27.27 (2.89) & 669.29 (0.12) & 13.64 (5.77) \\
+ZOOM00058855.nxs & 717.53 (21.62) & 8127.00 (1.91) & 1679.81 (9.23) \\
+\hline
+\end{tabular}
+\end{table}
+```
 
 ```python
 from MNeuEventUtils.counts import compare_counts, find_mismatch_patterns, plot_difference_bars

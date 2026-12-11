@@ -28,33 +28,145 @@ except ImportError:
     HAS_MANTID = False
 
 
+def _build_sim_idf(name: str, num_detectors: int) -> str:
+    """Build an IDF XML string for a simulated muon instrument with 2 rings."""
+    n_det_ring = num_detectors // 2
+    step = 360.0 / n_det_ring
+
+    forward_locs = []
+    for i in range(n_det_ring):
+        rot = -180.0 + i * step
+        forward_locs.append(
+            f'   <location rot="{rot:.4f}" axis-x="0.0" axis-y="0.0" axis-z="1.0" name="det{i+1:04d}"/>'
+        )
+
+    backward_locs = []
+    for i in range(n_det_ring):
+        rot = (180.0 - step) - i * step
+        backward_locs.append(
+            f'   <location rot="{rot:.4f}" axis-x="0.0" axis-y="0.0" axis-z="1.0" name="det{n_det_ring+i+1:04d}"/>'
+        )
+
+    forward_str = "\n".join(forward_locs)
+    backward_str = "\n".join(backward_locs)
+
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!-- For help on the notation used to specify an Instrument Definition File 
+     see http://www.mantidproject.org/IDF -->
+<instrument xmlns="http://www.mantidproject.org/IDF/1.0" 
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="http://www.mantidproject.org/IDF/1.0 http://schema.mantidproject.org/IDF/1.0/IDFSchema.xsd"
+ name="{name}" valid-from="1900-01-31 23:59:59"
+               valid-to="2100-01-31 23:59:59"
+               last-modified="2024-01-01 00:00:00">
+
+  <defaults>
+    <length unit="meter"/>
+    <angle unit="degree"/>
+    <reference-frame>
+      <along-beam axis="z"/>
+      <pointing-up axis="y"/>
+      <handedness val="right"/>
+    </reference-frame>
+  </defaults>
+
+  <component type="source">
+    <location z="-10.0" />
+  </component>
+  <type name="source" is="Source" />
+  
+  <component type="some-sample-holder">
+    <location />
+  </component>
+  
+  <type name="some-sample-holder" is="SamplePos">
+    <cylinder id="A">
+      <centre-of-bottom-base x="0.0" y="0.0" z="-0.001" />
+      <axis x="0.0" y="0" z="1" /> 
+      <radius val="0.02" />
+      <height val="0.002" />
+    </cylinder>
+  </type>
+    
+  <component type="both-rings">
+    <location x="0.0" y="0.0" z="0.0"/>
+  </component>  
+  
+  <type name="both-rings" >
+    <component type="ring-forward" idlist="ids-forward">
+      <location x="0.0" y="0.0" z="0.0" name="front" /> 
+     </component>
+    <component type="ring-backward" idlist="ids-backward">     
+      <location x="0.0" y="0.0" z="0.0" name="back" />
+    </component>    
+  </type>
+
+  <type name="ring-forward">
+    <component type="forward-pixel">
+{forward_str}
+    </component>
+  </type>
+
+  <type name="ring-backward">
+    <component type="backward-pixel">
+{backward_str}
+    </component>
+  </type>
+
+  <type name="forward-pixel">
+    <component type="pixel">
+      <location x="0.0" y="0.072" z="-0.0785" rot="90" axis-x="0.0" axis-y="1.0" axis-z="0.0"/>
+    </component>
+  </type>
+
+  <type name="backward-pixel">
+    <component type="pixel">
+      <location x="0.0" y="0.072" z="0.0785" rot="-90" axis-x="0.0" axis-y="1.0" axis-z="0.0"/>
+    </component>
+  </type>
+
+  <type name="pixel" is="detector">    
+    <hexahedron id="shape">
+      <left-front-bottom-point x="0.0" y="-0.037" z="-0.0031"  />
+      <right-front-bottom-point x="0.0" y="-0.037" z="0.0031"  />
+      <left-front-top-point x="0.0" y="0.037" z="-0.0104"  />
+      <right-front-top-point x="0.0" y="0.037" z="0.0104"  />
+      <left-back-bottom-point x="0.005" y="-0.037" z="-0.0031"  />
+      <right-back-bottom-point x="0.005" y="-0.037" z="0.0031"  />
+      <left-back-top-point x="0.005" y="0.037" z="-0.0104"  />
+      <right-back-top-point x="0.005" y="0.037" z="0.0104"  />
+    </hexahedron>
+    <algebra val="shape" />
+  </type>  
+ 
+  <idlist idname="ids-forward">
+    <id start="0" end="{n_det_ring - 1}" />      
+  </idlist> 
+  
+  <idlist idname="ids-backward"> 
+    <id start="{n_det_ring}" end="{num_detectors - 1}" />      
+  </idlist>   
+  
+</instrument>
+"""
+
+
 def ensure_sim_instrument_definition():
-    """Ensure an IDF exists for 'SIM' instrument in the Mantid user directory with 0-based spectra."""
+    """Ensure IDFs exist for 'SIM' (64 detectors) and 'SIM2' (960 detectors) instruments in the Mantid user directory with 0-based spectra."""
     if not HAS_MANTID:
         return
     user_inst_dir = os.path.expanduser("~") + "/AppData/Roaming/mantidproject/mantid/instrument"
     os.makedirs(user_inst_dir, exist_ok=True)
-    sim_def = os.path.join(user_inst_dir, "SIM_Definition.xml")
 
+    sim_def = os.path.join(user_inst_dir, "SIM_Definition.xml")
     if not os.path.exists(sim_def):
-        # Look for HIFI definition as a base template
-        hifi_paths = glob.glob(
-            os.path.dirname(mantid.__file__) + "/../../**/HIFI_Definition.xml",
-            recursive=True,
-        )
-        if not hifi_paths:
-            hifi_paths = glob.glob(
-                sys.prefix + "/**/HIFI_Definition.xml",
-                recursive=True,
-            )
-        if hifi_paths:
-            with open(hifi_paths[0], "r") as f:
-                c = f.read()
-            c = c.replace('name="HIFI"', 'name="SIM"').replace("HIFI", "SIM")
-            c = c.replace('start="1" end="32"', 'start="0" end="31"')
-            c = c.replace('start="33" end="64"', 'start="32" end="63"')
-            with open(sim_def, "w") as f:
-                f.write(c)
+        with open(sim_def, "w") as f:
+            f.write(_build_sim_idf("SIM", 64))
+
+    sim2_def = os.path.join(user_inst_dir, "SIM2_Definition.xml")
+    if not os.path.exists(sim2_def):
+        with open(sim2_def, "w") as f:
+            f.write(_build_sim_idf("SIM2", 960))
 
 
 def _edges_to_rebin_params(edges_us: np.ndarray) -> str:

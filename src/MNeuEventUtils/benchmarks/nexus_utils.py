@@ -88,6 +88,15 @@ def unit_scale_to_ns(unit: str) -> float:
     return 1.0
 
 
+KNOWN_INSTRUMENT_SPEC_COUNTS = {
+    "SIM": 64,
+    "SIM2": 960,
+    "HIFI": 64,
+    "MUSR": 64,
+    "EMU": 96,
+}
+
+
 def probe_n_spec(filepath: Union[str, Path]) -> int:
     """Probe the number of spectra from a NeXus event file."""
     with h5py.File(filepath, "r") as f:
@@ -99,13 +108,25 @@ def probe_n_spec(filepath: Union[str, Path]) -> int:
             if len(spec_idx) > 0:
                 return int(np.max(spec_idx)) + 1
 
+        if "instrument" in entry and "name" in entry["instrument"]:
+            inst_raw = entry["instrument"]["name"][()]
+            if isinstance(inst_raw, np.ndarray):
+                inst_raw = inst_raw.item() if inst_raw.ndim == 0 else inst_raw[0]
+            if isinstance(inst_raw, bytes):
+                inst_str = inst_raw.decode("utf-8", errors="replace").strip("\x00 ").upper()
+            else:
+                inst_str = str(inst_raw).strip("\x00 ").upper()
+
+            if inst_str in KNOWN_INSTRUMENT_SPEC_COUNTS:
+                return KNOWN_INSTRUMENT_SPEC_COUNTS[inst_str]
+
         if "detector_1_events" in entry and "event_id" in entry["detector_1_events"]:
             ids_ds = entry["detector_1_events"]["event_id"]
             n = len(ids_ds)
             if n == 0:
                 return 1
             max_id = 0
-            chunk = 2_000_000
+            chunk = 10_000_000
             for start in range(0, n, chunk):
                 stop = min(start + chunk, n)
                 local_max = int(np.max(ids_ds[start:stop]))

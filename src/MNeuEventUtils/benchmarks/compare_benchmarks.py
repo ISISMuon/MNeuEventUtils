@@ -13,14 +13,15 @@ import gc
 import glob
 import sys
 from pathlib import Path
-from typing import Optional, Sequence, Union
+from typing import Any, Optional, Sequence, Union
 
 import numpy as np
 
 # Ensure parent and package directories are on sys.path
 _DIR = Path(__file__).resolve().parent
 _SRC = _DIR.parent.parent
-for _p in (str(_DIR), str(_SRC)):
+_ROOT = _SRC.parent
+for _p in (str(_DIR), str(_SRC), str(_ROOT)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
@@ -99,6 +100,8 @@ def compare_file(
     workers: Optional[int] = None,
     repeats: int = 5,
     label: Optional[str] = None,
+    include_startup: bool = False,
+    startup_times: Optional[dict[str, dict[str, Any]]] = None,
 ) -> dict:
     filepath = Path(filepath)
     if not filepath.exists():
@@ -179,6 +182,22 @@ def compare_file(
             )
             m_times.append(dt_m)
         gc.collect()
+
+    # Measure / apply startup times if requested
+    startup_s_mneu = 0.0
+    startup_s_mantid = 0.0
+    startup_s_scipp = 0.0
+    if include_startup:
+        if startup_times is None:
+            startup_times = measure_startup_times()
+        if startup_times:
+            startup_s_mneu = (startup_times.get("MNeuEventLib", {}).get("time_s") or 0.0)
+            startup_s_mantid = (startup_times.get("Mantid", {}).get("time_s") or 0.0)
+            startup_s_scipp = (startup_times.get("Scipp", {}).get("time_s") or 0.0)
+
+        s_times = [t + startup_s_scipp for t in s_times]
+        man_times = [t + startup_s_mantid for t in man_times]
+        m_times = [t + startup_s_mneu for t in m_times]
 
     # Compute statistics
     def calc_stats(times, events):
@@ -302,6 +321,10 @@ def compare_file(
         filters_str = ", ".join(f"{name} in [{low}, {high}]" for name, low, high in log_filters)
         print(f"Log Filter:     {filters_str}")
     print(f"Repeats:        {repeats}")
+    if include_startup:
+        print(
+            f"Startup Times:  Included (MNeu: {startup_s_mneu*1e3:.2f} ms, Mantid: {startup_s_mantid*1e3:.2f} ms, Scipp: {startup_s_scipp*1e3:.2f} ms)"
+        )
     print("-" * table_width)
 
     header = f"{'Metric':<22}"
@@ -374,13 +397,267 @@ def compare_file(
 
     return {
         "file": str(filepath),
+        "filename": filepath.name,
         "mode": mode_name,
+        "include_startup": include_startup,
+        "mneu": {
+            "available": HAS_MNEUEVENTLIB and bool(m_times),
+            "events": m_ev,
+            "mean_s": m_mean,
+            "mean_ms": m_mean * 1e3,
+            "min_s": m_min,
+            "min_ms": m_min * 1e3,
+            "throughput": m_throughput,
+            "startup_ms": startup_s_mneu * 1e3 if include_startup else 0.0,
+        },
+        "mantid": {
+            "available": HAS_MANTID and bool(man_times),
+            "events": man_ev,
+            "mean_s": man_mean,
+            "mean_ms": man_mean * 1e3,
+            "min_s": man_min,
+            "min_ms": man_min * 1e3,
+            "throughput": man_throughput,
+            "startup_ms": startup_s_mantid * 1e3 if include_startup else 0.0,
+        },
+        "scipp": {
+            "available": HAS_SCIPP and bool(s_times),
+            "events": s_ev,
+            "mean_s": s_mean,
+            "mean_ms": s_mean * 1e3,
+            "min_s": s_min,
+            "min_ms": s_min * 1e3,
+            "throughput": s_throughput,
+            "startup_ms": startup_s_scipp * 1e3 if include_startup else 0.0,
+        },
         "scipp_mean_ms": s_mean * 1e3,
         "mantid_mean_ms": man_mean * 1e3,
         "mneu_mean_ms": m_mean * 1e3,
         "speedup_vs_mantid": speedup_mantid,
         "speedup_vs_scipp": speedup_scipp,
     }
+
+
+def format_latex_cell(engine_dict: Optional[dict]) -> str:
+    """
+    Format a single table cell for LaTeX: '<mean_ms> (<throughput>)'.
+
+    Returns '--' if engine is not available or execution time is non-positive.
+    """
+    if not engine_dict or not engine_dict.get("available", False):
+        return "--"
+
+    mean_ms = engine_dict.get("mean_ms", 0.0)
+    throughput = engine_dict.get("throughput", 0.0)
+
+    if mean_ms <= 0:
+        return "--"
+
+    return f"{mean_ms:.2f} ({throughput:.2f})"
+
+
+def generate_latex_table(
+    results: Sequence[dict],
+    caption: str = "Benchmark Comparison Summary",
+    label: str = "tab:benchmark_summary",
+) -> str:
+    """
+    Generate a LaTeX table summarizing benchmark results.
+
+    Columns: File Name, MNeuEventLib [ms (Mev/s)], Mantid [ms (Mev/s)], Scipp [ms (Mev/s)]
+    Cells: '<mean_ms> (<throughput>)'
+
+    Parameters
+    ----------
+    results : Sequence[dict]
+        List of benchmark result dictionaries from `compare_file`.
+    caption : str
+        Caption for the LaTeX table.
+    label : str
+        Label for cross-referencing in LaTeX documents.
+
+    Returns
+    -------
+    str
+        LaTeX markup of the benchmark summary table.
+    """
+    lines = [
+        r"\begin{table}[htbp]",
+        r"\centering",
+        f"\\caption{{{caption}}}",
+        f"\\label{{{label}}}",
+        r"\begin{tabular}{|l|r|r|r|}",
+        r"\hline",
+        r"\textbf{File Name} & \textbf{MNeuEventLib [ms (Mev/s)]} & \textbf{Mantid [ms (Mev/s)]} & \textbf{Scipp [ms (Mev/s)]} \\",
+        r"\hline",
+    ]
+
+    has_multi_modes = len(set(r.get("mode", "") for r in results if r.get("mode"))) > 1
+
+    for res in results:
+        fname = res.get("filename", Path(res.get("file", "")).name)
+        mode = res.get("mode", "")
+        if has_multi_modes and mode and mode != "Unfiltered":
+            row_label = f"{fname} ({mode})"
+        else:
+            row_label = fname
+
+        # Escape special LaTeX characters
+        row_label_tex = (
+            row_label.replace("_", r"\_")
+            .replace("%", r"\%")
+            .replace("&", r"\&")
+            .replace("#", r"\#")
+        )
+
+        mneu_str = format_latex_cell(res.get("mneu"))
+        mantid_str = format_latex_cell(res.get("mantid"))
+        scipp_str = format_latex_cell(res.get("scipp"))
+
+        lines.append(f"{row_label_tex} & {mneu_str} & {mantid_str} & {scipp_str} \\\\")
+
+    lines.extend([
+        r"\hline",
+        r"\end{tabular}",
+        r"\end{table}",
+    ])
+
+    return "\n".join(lines) + "\n"
+
+
+def measure_startup_times(
+    python_exe: Optional[str] = None,
+    timeout_s: float = 30.0,
+) -> dict[str, dict[str, Any]]:
+    """
+    Measure package import and initialization startup times in isolated subprocesses.
+
+    Parameters
+    ----------
+    python_exe : str, optional
+        Path to Python executable. Defaults to sys.executable.
+    timeout_s : float
+        Timeout per package measurement in seconds (default: 30.0).
+
+    Returns
+    -------
+    dict[str, dict[str, Any]]
+        Dictionary mapping package name to startup metrics:
+        {"available": bool, "time_ms": Optional[float], "time_s": Optional[float], "status": str}
+    """
+    import subprocess
+
+    exe = python_exe or sys.executable
+    packages = [
+        ("MNeuEventLib", "import MNeuEventLib"),
+        ("Mantid", "import mantid.simpleapi"),
+        ("Scipp", "import scipp"),
+    ]
+
+    results: dict[str, dict[str, Any]] = {}
+    for name, imp_stmt in packages:
+        script = (
+            "import time; "
+            "t0 = time.perf_counter(); "
+            f"{imp_stmt}; "
+            "t1 = time.perf_counter(); "
+            "print((t1 - t0) * 1000.0)"
+        )
+        try:
+            proc = subprocess.run(
+                [exe, "-c", script],
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+            )
+            if proc.returncode == 0:
+                lines = [line.strip() for line in proc.stdout.splitlines() if line.strip()]
+                time_ms = float(lines[-1]) if lines else 0.0
+                results[name] = {
+                    "available": True,
+                    "time_ms": time_ms,
+                    "time_s": time_ms / 1000.0,
+                    "status": "Available",
+                }
+            else:
+                results[name] = {
+                    "available": False,
+                    "time_ms": None,
+                    "time_s": None,
+                    "status": "Not Available",
+                }
+        except subprocess.TimeoutExpired:
+            results[name] = {
+                "available": False,
+                "time_ms": None,
+                "time_s": None,
+                "status": "Timeout",
+            }
+        except Exception as e:
+            results[name] = {
+                "available": False,
+                "time_ms": None,
+                "time_s": None,
+                "status": f"Error: {e}",
+            }
+
+    return results
+
+
+def print_startup_summary(startup_times: dict[str, dict[str, Any]]) -> None:
+    """
+    Print a formatted summary table of package startup times.
+
+    Parameters
+    ----------
+    startup_times : dict[str, dict[str, Any]]
+        Dictionary returned by `measure_startup_times`.
+    """
+    print("=" * 96)
+    print(" PACKAGE STARTUP / IMPORT TIMINGS")
+    print("=" * 96)
+    print(f"{'Package':<20} | {'Status':<15} | {'Startup Time':<30}")
+    print("-" * 96)
+    for pkg_name, data in startup_times.items():
+        status = data.get("status", "Unknown")
+        time_ms = data.get("time_ms")
+        if time_ms is not None:
+            if time_ms < 1000.0:
+                time_str = f"{time_ms:8.2f} ms"
+            else:
+                time_str = f"{time_ms / 1000.0:8.2f} s ({time_ms:8.2f} ms)"
+        else:
+            time_str = "--"
+        print(f"{pkg_name:<20} | {status:<15} | {time_str:<30}")
+    print("=" * 96)
+    print()
+
+
+def save_latex_table(
+    results: Sequence[dict],
+    filepath: Union[str, Path],
+    caption: str = "Benchmark Comparison Summary",
+    label: str = "tab:benchmark_summary",
+) -> None:
+    """
+    Save the LaTeX benchmark summary table to a .tex file.
+
+    Parameters
+    ----------
+    results : Sequence[dict]
+        List of benchmark result dictionaries from `compare_file`.
+    filepath : str or Path
+        Target file path for the .tex file.
+    caption : str
+        Caption for the LaTeX table.
+    label : str
+        Label for cross-referencing in LaTeX documents.
+    """
+    content = generate_latex_table(results, caption=caption, label=label)
+    p = Path(filepath)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(content, encoding="utf-8")
+    print(f"[INFO] LaTeX benchmark summary table saved to: {p}")
 
 
 def main(argv: Optional[Sequence[str]] = None):
@@ -452,7 +729,35 @@ def main(argv: Optional[Sequence[str]] = None):
         default=None,
         help="Worker threads/processes for Scipp chunking",
     )
+    parser.add_argument(
+        "--latex-table",
+        "--latex",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help="Export benchmark summary table in LaTeX format (.tex).",
+    )
+    parser.add_argument(
+        "--skip-startup",
+        action="store_true",
+        default=False,
+        help="Skip measuring package startup / import times at the beginning.",
+    )
+    parser.add_argument(
+        "--include-startup",
+        "--add-startup",
+        "--add-startup-times",
+        action="store_true",
+        default=False,
+        help="Add package startup / import times to the reported calculation times and throughput.",
+    )
     args = parser.parse_args(argv)
+
+    startup_times = None
+    if not args.skip_startup or args.include_startup:
+        startup_times = measure_startup_times()
+        if not args.skip_startup:
+            print_startup_summary(startup_times)
 
     engines = []
     if HAS_SCIPP:
@@ -485,8 +790,10 @@ def main(argv: Optional[Sequence[str]] = None):
 
     print(f"Found {len(matched_files)} file(s) to benchmark: {[f.name for f in matched_files]}\n")
 
+    all_results: list[dict] = []
+
     for file in matched_files:
-        compare_file(
+        res_unfiltered = compare_file(
             filepath=file,
             n_spec=args.n_spec,
             chunk_size=args.chunk_size,
@@ -498,10 +805,13 @@ def main(argv: Optional[Sequence[str]] = None):
             workers=args.workers,
             repeats=args.repeats,
             label="Unfiltered",
+            include_startup=args.include_startup,
+            startup_times=startup_times,
         )
+        all_results.append(res_unfiltered)
 
         if args.both_modes or args.filter_temp:
-            compare_file(
+            res_filtered = compare_file(
                 filepath=file,
                 n_spec=args.n_spec,
                 chunk_size=args.chunk_size,
@@ -513,7 +823,13 @@ def main(argv: Optional[Sequence[str]] = None):
                 workers=args.workers,
                 repeats=args.repeats,
                 label="Filtered (Temperature [0, 45])",
+                include_startup=args.include_startup,
+                startup_times=startup_times,
             )
+            all_results.append(res_filtered)
+
+    if args.latex_table:
+        save_latex_table(all_results, args.latex_table)
 
 
 if __name__ == "__main__":
